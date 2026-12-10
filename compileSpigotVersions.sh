@@ -26,3 +26,4 @@ java -jar ./BuildTools.jar --rev 1.20.4 --remapped --compile-if-changed
 java -jar ./BuildTools.jar --rev 26.1.2 --compile-if-changed
 java -jar ./BuildTools.jar --rev 26.2 --compile-if-changed
 java -jar ./BuildTools.jar --rev 26.3 --compile-if-changed
+java -jar ./BuildTools.jar --rev 26.4 --compile-if-changed
