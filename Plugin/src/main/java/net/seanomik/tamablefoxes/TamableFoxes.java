@@ -154,6 +154,16 @@ public final class TamableFoxes extends JavaPlugin implements Listener {
     // server version, and so any load failure (including LinkageError, e.g. a missing
     // or incompatible server class) is caught here instead of escaping onLoad.
     // Returns null when loading fails.
+    private NMSInterface loadNMSInterfaceByName(String className) {
+        try {
+            return (NMSInterface) Class.forName(className).getDeclaredConstructor().newInstance();
+        } catch (Exception | LinkageError e) {
+            Bukkit.getServer().getConsoleSender().sendMessage(Config.getPrefix() + ChatColor.RED + "Failed to load NMS support class " + className + ":");
+            e.printStackTrace();
+            return null;
+        }
+    }
+
     // FOX: at shutdown Paper disables the plugins, which closes this jar, before it saves
     // the worlds. A class of the NMS module that nothing has used yet can then no longer
     // be loaded: a fox whose first save happened at shutdown (nothing had loaded NMSUtil,
@@ -177,16 +187,6 @@ public final class TamableFoxes extends JavaPlugin implements Listener {
             }
         } catch (IOException e) {
             getLogger().warning("Could not preload the NMS module's classes: " + e);
-        }
-    }
-
-    private NMSInterface loadNMSInterfaceByName(String className) {
-        try {
-            return (NMSInterface) Class.forName(className).getDeclaredConstructor().newInstance();
-        } catch (Exception | LinkageError e) {
-            Bukkit.getServer().getConsoleSender().sendMessage(Config.getPrefix() + ChatColor.RED + "Failed to load NMS support class " + className + ":");
-            e.printStackTrace();
-            return null;
         }
     }
 
