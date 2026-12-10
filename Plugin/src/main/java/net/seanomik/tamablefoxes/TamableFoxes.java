@@ -32,6 +32,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.*;
+import java.util.Enumeration;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.logging.Level;
 import net.seanomik.tamablefoxes.versions.version_1_21_4_R1.NMSInterface_1_21_4_R1;
 import net.seanomik.tamablefoxes.versions.version_1_21_5_R1.NMSInterface_1_21_5_R1;
@@ -128,6 +131,8 @@ public final class TamableFoxes extends JavaPlugin implements Listener {
                 return;
             }
 
+            preloadNmsModuleClasses();
+
             if (Config.getMaxPlayerFoxTames() != 0) {
                 SQLiteHelper.getInstance(this).createTablesIfNotExist();
             }
@@ -149,6 +154,32 @@ public final class TamableFoxes extends JavaPlugin implements Listener {
     // server version, and so any load failure (including LinkageError, e.g. a missing
     // or incompatible server class) is caught here instead of escaping onLoad.
     // Returns null when loading fails.
+    // FOX: at shutdown Paper disables the plugins, which closes this jar, before it saves
+    // the worlds. A class of the NMS module that nothing has used yet can then no longer
+    // be loaded: a fox whose first save happened at shutdown (nothing had loaded NMSUtil,
+    // which addAdditionalSaveData calls, since the server started) failed with "zip file
+    // closed" and was not written, so that fox was gone after the restart. Load every class
+    // of the running module now, while the jar is open. Loading is enough (no static
+    // initialisers run here); the classes link and initialise later without the jar.
+    private void preloadNmsModuleClasses() {
+        String prefix = nmsInterface.getClass().getPackage().getName().replace('.', '/') + "/";
+        try (JarFile jar = new JarFile(getFile())) {
+            Enumeration<JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.startsWith(prefix) || !name.endsWith(".class")) continue;
+                String className = name.substring(0, name.length() - ".class".length()).replace('/', '.');
+                try {
+                    Class.forName(className, false, getClassLoader());
+                } catch (ClassNotFoundException | LinkageError e) {
+                    getLogger().warning("Could not preload " + className + ": " + e);
+                }
+            }
+        } catch (IOException e) {
+            getLogger().warning("Could not preload the NMS module's classes: " + e);
+        }
+    }
+
     private NMSInterface loadNMSInterfaceByName(String className) {
         try {
             return (NMSInterface) Class.forName(className).getDeclaredConstructor().newInstance();
